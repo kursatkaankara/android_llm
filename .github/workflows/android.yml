@@ -163,15 +163,23 @@ jobs:
 
           # Align uncompressed entries to 64 bytes so the model can be memory-mapped
           # directly from the APK, then sign again (zipalign invalidates the signature).
+          # --alignment-preserved stops apksigner from re-aligning entries to 4 bytes.
           bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          if "$bt/zipalign" -f 64 "$apk" "$RUNNER_TEMP/aligned.apk" \
-             && "$bt/apksigner" sign --ks "$SIGNING_STORE_FILE" --ks-pass "pass:$SIGNING_STORE_PASSWORD" \
+          echo "Using build-tools $(basename "$bt")"
+          aligned="$RUNNER_TEMP/aligned.apk"
+          if "$bt/zipalign" -f 64 "$apk" "$aligned" \
+             && "$bt/apksigner" sign --alignment-preserved \
+                  --ks "$SIGNING_STORE_FILE" --ks-pass "pass:$SIGNING_STORE_PASSWORD" \
                   --ks-key-alias "$SIGNING_KEY_ALIAS" --key-pass "pass:$SIGNING_KEY_PASSWORD" \
-                  --out "$out" "$RUNNER_TEMP/aligned.apk" \
+                  --out "$out" "$aligned" \
              && "$bt/apksigner" verify "$out"; then
-            echo "Model asset aligned for mmap."
+            if "$bt/zipalign" -c 64 "$out" > /dev/null; then
+              echo "Model asset is 64-byte aligned and will be memory-mapped from the APK."
+            else
+              echo "::warning::Model asset is not 64-byte aligned; the app may read it into RAM instead of mapping it."
+            fi
           else
-            echo "::warning::Re-alignment failed, using the APK as built (model will be read into RAM)."
+            echo "::warning::Re-alignment failed, using the APK as built (model may be read into RAM)."
             cp "$apk" "$out"
           fi
           ls -la dist

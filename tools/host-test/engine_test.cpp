@@ -196,13 +196,14 @@ int main(int argc, char ** argv) {
         std::fclose(in);
         std::fclose(out);
 
-        for (int64_t off_extra : {0, 1}) {
-            // second round: a 32-byte aligned offset (mmap path)
+        // Rounds: unaligned offset (read path), page-aligned offset (mmap path) and an
+        // offset that is 32-byte but not page aligned (mmap path, as inside an APK).
+        for (int64_t aligned_offset : {(int64_t) 0, (int64_t) 4096, (int64_t) (4096 + 928)}) {
             const std::string packed2 = "/tmp/engine_test_packed2.bin";
-            const int64_t offset = off_extra == 0 ? (int64_t) prefix : 4096;
-            const std::string & file = off_extra == 0 ? packed : packed2;
-            if (off_extra == 1) {
-                std::string cmd = "{ head -c 4096 /dev/zero; cat '" + path + "'; } > " + packed2;
+            const int64_t offset = aligned_offset == 0 ? (int64_t) prefix : aligned_offset;
+            const std::string & file = aligned_offset == 0 ? packed : packed2;
+            if (aligned_offset != 0) {
+                std::string cmd = "{ head -c " + std::to_string(aligned_offset) + " /dev/zero; cat '" + path + "'; } > " + packed2;
                 CHECK(std::system(cmd.c_str()) == 0);
             }
             const int fd = open(file.c_str(), O_RDONLY);
