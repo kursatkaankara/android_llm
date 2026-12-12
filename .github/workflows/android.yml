@@ -1,0 +1,229 @@
+name: Build APK & Release
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore:
+      - '**/*.md'
+      - 'tools/**'
+  workflow_dispatch:
+    inputs:
+      bundle_model:
+        description: 'Also build an APK with a built-in model'
+        type: boolean
+        default: true
+      publish_release:
+        description: 'Publish the APKs as a GitHub Release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Model packed into the "with-model" APK. Qwen2.5-1.5B-Instruct is Apache-2.0 licensed.
+  MODEL_URL: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+  MODEL_FILE: qwen2.5-1.5b-instruct-q4_k_m.gguf
+  BUNDLE_MODEL: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_model }}
+  PUBLISH_RELEASE: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_release }}
+  NATIVE_COMPILER_LAUNCHER: ccache
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 2G
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools cmake;3.31.6
+
+      - name: Install ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+
+      - name: Cache Gradle
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      - name: Cache native objects
+        uses: actions/cache@v5
+        with:
+          path: .ccache
+          key: ccache-${{ hashFiles('app/src/main/cpp/CMakeLists.txt', 'app/build.gradle.kts') }}-${{ github.sha }}
+          restore-keys: ccache-${{ hashFiles('app/src/main/cpp/CMakeLists.txt', 'app/build.gradle.kts') }}-
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            TAG="$GITHUB_REF_NAME"
+          else
+            VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
+            TAG="v${VERSION_NAME}"
+          fi
+          {
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$GITHUB_RUN_NUMBER"
+            echo "RELEASE_TAG=$TAG"
+          } >> "$GITHUB_ENV"
+          echo "Building $VERSION_NAME (code $GITHUB_RUN_NUMBER), release tag $TAG"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+              echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the private key from repository secrets."
+          else
+            {
+              echo "SIGNING_STORE_FILE=$GITHUB_WORKSPACE/keystore/localllm-public.jks"
+              echo "SIGNING_STORE_PASSWORD=localllm-public"
+              echo "SIGNING_KEY_ALIAS=localllm"
+              echo "SIGNING_KEY_PASSWORD=localllm-public"
+            } >> "$GITHUB_ENV"
+            echo "No SIGNING_KEYSTORE_BASE64 secret: signing with the public key in keystore/."
+          fi
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleRelease \
+            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" 2>&1 | tee build.log
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/LocalLLM-${VERSION_NAME}.apk"
+          ccache -s || true
+
+      - name: Report build errors
+        if: failure()
+        run: .github/scripts/report-build-errors.sh build.log
+
+      - name: Cache model
+        if: env.BUNDLE_MODEL == 'true'
+        uses: actions/cache@v5
+        with:
+          path: bundled-model
+          key: model-${{ env.MODEL_FILE }}
+
+      - name: Download model
+        id: model
+        if: env.BUNDLE_MODEL == 'true'
+        continue-on-error: true
+        run: |
+          mkdir -p bundled-model/models
+          f="bundled-model/models/$MODEL_FILE"
+          if [[ ! -s "$f" ]]; then
+            curl -L --fail --retry 5 --retry-delay 15 -o "$f.part" "$MODEL_URL"
+            mv "$f.part" "$f"
+          fi
+          [[ "$(head -c 4 "$f")" == "GGUF" ]] || { echo "::error::Downloaded file is not a GGUF model"; rm -f "$f"; exit 1; }
+          ls -la bundled-model/models
+
+      - name: Build APK with built-in model
+        if: env.BUNDLE_MODEL == 'true' && steps.model.outcome == 'success'
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleRelease \
+            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" \
+            -PbundledModelDir=bundled-model 2>&1 | tee build-model.log
+          apk=app/build/outputs/apk/release/app-release.apk
+          out="dist/LocalLLM-${VERSION_NAME}-with-model.apk"
+
+          # Align uncompressed entries to 64 bytes so the model can be memory-mapped
+          # directly from the APK, then sign again (zipalign invalidates the signature).
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          if "$bt/zipalign" -f 64 "$apk" "$RUNNER_TEMP/aligned.apk" \
+             && "$bt/apksigner" sign --ks "$SIGNING_STORE_FILE" --ks-pass "pass:$SIGNING_STORE_PASSWORD" \
+                  --ks-key-alias "$SIGNING_KEY_ALIAS" --key-pass "pass:$SIGNING_KEY_PASSWORD" \
+                  --out "$out" "$RUNNER_TEMP/aligned.apk" \
+             && "$bt/apksigner" verify "$out"; then
+            echo "Model asset aligned for mmap."
+          else
+            echo "::warning::Re-alignment failed, using the APK as built (model will be read into RAM)."
+            cp "$apk" "$out"
+          fi
+          ls -la dist
+
+      - name: Report build errors (with model)
+        if: failure()
+        run: .github/scripts/report-build-errors.sh build-model.log
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: LocalLLM-${{ env.VERSION_NAME }}
+          path: dist/LocalLLM-${{ env.VERSION_NAME }}.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: env.PUBLISH_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          with_model="dist/LocalLLM-${VERSION_NAME}-with-model.apk"
+          {
+            echo "## Local LLM ${VERSION_NAME}"
+            echo
+            echo "Android'de **tamamen çevrimdışı** çalışan yerel LLM sohbet uygulaması (llama.cpp). Uygulamanın internet izni yoktur."
+            echo "_An offline, on-device LLM chat app for Android (llama.cpp). The app has no internet permission._"
+            echo
+            echo "| APK | İçerik / Contents |"
+            echo "|---|---|"
+            echo "| \`LocalLLM-${VERSION_NAME}.apk\` | Yalnızca uygulama: GGUF modelinizi telefondan içe aktarın. / App only: import your own GGUF model. |"
+            if [[ -f "$with_model" ]]; then
+              echo "| \`LocalLLM-${VERSION_NAME}-with-model.apk\` | Uygulama + gömülü **${MODEL_FILE}** (Qwen2.5-1.5B-Instruct, Apache-2.0); kurar kurmaz çalışır. / App + built-in model, works right after install. |"
+            fi
+            echo
+            echo "**Kurulum / Install:** APK'yı telefona indirip açın (bilinmeyen kaynaklardan yüklemeye izin verin). Android 9+ ve 64-bit ARM (arm64-v8a) gerekir; 1.5B model için ~3 GB boş RAM önerilir."
+            echo
+            echo "Commit: ${GITHUB_SHA}"
+          } > release-notes.md
+
+          prerelease=""
+          if [[ "$GITHUB_REF_TYPE" != "tag" && "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+            prerelease="--prerelease"
+          fi
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/*.apk --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/*.apk \
+              --target "$GITHUB_SHA" \
+              --title "Local LLM ${VERSION_NAME}" \
+              --notes-file release-notes.md \
+              $prerelease
+          fi
+          echo "Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" >> "$GITHUB_STEP_SUMMARY"

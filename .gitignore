@@ -1,0 +1,23 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+captures/
+.kotlin/
+
+# Model files are never committed (they are large); CI downloads them.
+*.gguf
+bundled-model/
+
+# Host test build output
+build-host/
+
+# Release signing material other than the public CI key
+*.keystore
+*.jks
+!keystore/localllm-public.jks
+.ccache/

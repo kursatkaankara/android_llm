@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yerel LLM</string>
+
+    <string name="chats">Sohbetler</string>
+    <string name="new_chat">Yeni sohbet</string>
+    <string name="no_chats">Henüz kayıtlı sohbet yok.</string>
+    <string name="models">Modeller</string>
+    <string name="settings">Ayarlar</string>
+    <string name="back">Geri</string>
+    <string name="cancel">İptal</string>
+    <string name="delete">Sil</string>
+    <string name="reset">Sıfırla</string>
+    <string name="copy">Kopyala</string>
+    <string name="regenerate">Yeniden üret</string>
+    <string name="send">Gönder</string>
+    <string name="stop">Durdur</string>
+    <string name="load">Yükle</string>
+    <string name="unload">Kapat</string>
+
+    <string name="welcome_title">Size özel yapay zekâ asistanı</string>
+    <string name="welcome_ready">Her şey bu telefonda çalışır. Hiçbir veri dışarı gönderilmez — uygulamanın internet izni bile yoktur.</string>
+    <string name="welcome_no_model">Sohbete başlamak için bir GGUF modeli yükleyin. Model tamamen çevrimdışı, bu cihazda çalışır.</string>
+    <string name="choose_model">Model seç</string>
+    <string name="input_hint">Mesaj</string>
+    <string name="input_hint_no_model">Önce bir model yükleyin</string>
+    <string name="thinking">Düşünüyor…</string>
+    <string name="reasoning">Akıl yürütme</string>
+    <string name="reasoning_in_progress">Akıl yürütüyor…</string>
+    <string name="stats_format">%1$d token · %2$s token/sn</string>
+    <string name="delete_chat_title">Bu sohbet silinsin mi?</string>
+
+    <string name="no_model_loaded">Yüklü model yok</string>
+    <string name="loading_model">Model yükleniyor…</string>
+    <string name="loading_model_name">%1$s yükleniyor…</string>
+    <string name="loading_short">Yükleniyor…</string>
+    <string name="loading_cancelled">Yükleme iptal edildi.</string>
+    <string name="model_failed">Model yüklenemedi</string>
+    <string name="active_model">Etkin model</string>
+    <string name="model_details">%1$s parametre · bağlam %2$d (eğitim %3$d)</string>
+    <string name="model_bundled">uygulamaya gömülü</string>
+    <string name="model_imported">içe aktarıldı</string>
+    <string name="no_models">Henüz model yok. Telefon hafızasından bir .gguf dosyası içe aktarın.</string>
+    <string name="import_model">GGUF modeli içe aktar</string>
+    <string name="importing">Model uygulamaya kopyalanıyor…</string>
+    <string name="delete_model_title">Bu model silinsin mi?</string>
+    <string name="help_title">Modeli nereden bulurum?</string>
+    <string name="help_body">Uygulama GGUF biçimindeki her sohbet modeliyle çalışır (Q4_K_M nicemleme iyi bir dengedir). Bir .gguf dosyasını bir kez — bilgisayarda ya da telefon tarayıcısında — indirip buradan içe aktarın; sonrasında hiçbir bağlantı gerekmez. Telefonlarda küçük modeller (0,5–3 milyar parametre) en iyi sonucu verir; dosya boyutu kadar boş RAM gerekir.</string>
+    <string name="help_models">• Qwen2.5-1.5B-Instruct Q4_K_M  ~1,1 GB\n• Qwen2.5-3B-Instruct Q4_K_M    ~2,0 GB\n• Llama-3.2-3B-Instruct Q4_K_M  ~2,0 GB\n• Gemma-3-1B-it Q4_K_M          ~0,8 GB\n• SmolLM2-1.7B-Instruct Q4_K_M  ~1,1 GB</string>
+
+    <string name="notice_no_model">Önce bir model yükleyin.</string>
+    <string name="notice_imported">Model eklendi</string>
+    <string name="notice_context_full">Bağlam doldu. Yeni bir sohbet başlatın ya da bağlam boyutunu artırın.</string>
+    <string name="notice_prompt_too_long">Mesaj, bağlam boyutu için çok uzun.</string>
+    <string name="error_generation">Yanıt üretilemedi</string>
+    <string name="error_import">İçe aktarma başarısız</string>
+    <string name="error_not_gguf">Bu bir GGUF model dosyası değil.</string>
+    <string name="error_no_space">Bu model için yeterli boş depolama alanı yok.</string>
+    <string name="error_native_library">Çıkarım motoru bu cihazda başlatılamadı.</string>
+    <string name="error_load_model">Model yüklenemedi. Dosya bozuk olabilir, desteklenmeyen bir mimari kullanıyor olabilir ya da mevcut olandan fazla RAM gerektiriyor olabilir.</string>
+    <string name="error_create_context">Bu bağlam boyutu için yeterli bellek yok. Ayarlar\'dan daha küçük bir bağlam deneyin.</string>
+
+    <string name="section_assistant">Asistan</string>
+    <string name="system_prompt">Sistem istemi</string>
+    <string name="default_system_prompt">Yardımsever ve öz yanıtlar veren bir asistansın. Kullanıcı hangi dilde yazıyorsa o dilde yanıt ver.</string>
+    <string name="section_sampling">Örnekleme</string>
+    <string name="temperature">Sıcaklık</string>
+    <string name="temperature_hint">Düşük = daha odaklı, yüksek = daha yaratıcı. 0 = her seferinde aynı yanıt.</string>
+    <string name="repeat_penalty">Tekrar cezası</string>
+    <string name="max_tokens">En uzun yanıt (token)</string>
+    <string name="section_performance">Performans</string>
+    <string name="context_size">Bağlam boyutu</string>
+    <string name="context_size_hint">Modelin sohbetin ne kadarını hatırladığı. Büyük değerler daha fazla RAM ister.</string>
+    <string name="threads">CPU iş parçacığı</string>
+    <string name="threads_hint">Bu cihazda %1$d çekirdek var. Genellikle 4 (hızlı çekirdekler) en iyisidir.</string>
+    <string name="use_mmap">Model dosyasını belleğe eşle (mmap)</string>
+    <string name="use_mmap_hint">Daha hızlı yükleme ve daha az bellek baskısı. Yalnızca yükleme başarısız olursa kapatın.</string>
+    <string name="runtime_settings_note">Bağlam boyutu, iş parçacığı ve bellek eşleme bu ekrandan çıkınca uygulanır (model yeniden yüklenir).</string>
+    <string name="section_data">Veriler</string>
+    <string name="delete_all_chats">Tüm sohbetleri sil</string>
+    <string name="delete_all_chats_confirm">Kayıtlı tüm sohbetler bu cihazdan silinecek.</string>
+    <string name="section_about">Hakkında</string>
+    <string name="about_text">Yerel LLM %1$s\nDil modellerini llama.cpp ile tamamen cihaz üzerinde çalıştırır. İnternet izni yok, telemetri yok; sohbetler telefondan asla çıkmaz.</string>
+</resources>

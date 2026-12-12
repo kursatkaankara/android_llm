@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A chip with a speech bubble: an on-device language model. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- chip pins -->
+    <path android:fillColor="#FF7FD1B9"
+        android:pathData="M41,28h4v8h-4zM52,28h4v8h-4zM63,28h4v8h-4zM41,72h4v8h-4zM52,72h4v8h-4zM63,72h4v8h-4zM28,41h8v4h-8zM28,52h8v4h-8zM28,63h8v4h-8zM72,41h8v4h-8zM72,52h8v4h-8zM72,63h8v4h-8z" />
+    <!-- chip body -->
+    <path android:fillColor="#FF7FD1B9"
+        android:pathData="M40,34h28a6,6 0,0 1,6 6v28a6,6 0,0 1,-6 6h-28a6,6 0,0 1,-6 -6v-28a6,6 0,0 1,6 -6z" />
+    <!-- speech bubble -->
+    <path android:fillColor="#FF1B2A41"
+        android:pathData="M44,42h20a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-10l-6,6v-6h-4a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF7FD1B9"
+        android:pathData="M47,50a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0zM51.8,50a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0zM56.6,50a2.2,2.2 0,1 0,4.4 0a2.2,2.2 0,1 0,-4.4 0z" />
+</vector>
